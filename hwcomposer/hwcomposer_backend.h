@@ -60,11 +60,18 @@
 class QEglFSWindow;
 
 // Evaluate "x", if it doesn't return zero, print a warning
-#define HWC_PLUGIN_EXPECT_ZERO(x)
-/* edp17 - stop flooding on Galaxy S4 (i9505)  fjltexx
-    { int res; if ((res = (x)) != 0) \
-        qWarning("QPA-HWC: %s in %s returned-edp17-1 %i", (#x), __func__, res); }
-*/
+#define HWC_PLUGIN_EXPECT_ZERO(x) \
+    do { \
+        const int hwc_result = (x); \
+        if (hwc_result != 0) { \
+            static unsigned int hwc_warning_count = 0; \
+            if (hwc_warning_count < 3) { \
+                ++hwc_warning_count; \
+                qWarning("QPA-HWC: %s in %s returned %d", \
+                         #x, __func__, hwc_result); \
+            } \
+        } \
+    } while (0)
 
 // Evaluate "x", if it isn't NULL, print a warning
 #define HWC_PLUGIN_EXPECT_NULL(x) \
