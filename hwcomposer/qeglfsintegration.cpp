@@ -250,11 +250,64 @@ void *QEglFSIntegration::nativeResourceForContext(const QByteArray &resource, QO
     return 0;
 }
 
-EGLConfig QEglFSIntegration::chooseConfig(EGLDisplay display, const QSurfaceFormat &format)
+class I9100EglConfigChooser : public QEglConfigChooser
 {
-    QEglConfigChooser chooser(display);
-    chooser.setSurfaceFormat(format);
-    return chooser.chooseConfig();
+public:
+    explicit I9100EglConfigChooser(EGLDisplay display)
+        : QEglConfigChooser(display)
+    {
+    }
+
+protected:
+    bool filterConfig(EGLConfig config) const override
+    {
+        if (!QEglConfigChooser::filterConfig(config))
+            return false;
+
+        EGLint visualId = 0;
+
+        return eglGetConfigAttrib(display(), config,
+                                  EGL_NATIVE_VISUAL_ID,
+                                  &visualId)
+            && visualId == 5;
+    }
+};
+
+EGLConfig QEglFSIntegration::chooseConfig(
+    EGLDisplay display, const QSurfaceFormat &format)
+{
+    EGLConfig config = 0;
+
+    if (qgetenv("QT_QPA_HWC_PREFER_BGRA") == "1"
+            && format.redBufferSize() == 8
+            && format.greenBufferSize() == 8
+            && format.blueBufferSize() == 8) {
+
+        I9100EglConfigChooser chooser(display);
+        chooser.setSurfaceFormat(format);
+        config = chooser.chooseConfig();
+    } else {
+        QEglConfigChooser chooser(display);
+        chooser.setSurfaceFormat(format);
+        config = chooser.chooseConfig();
+    }
+
+    if (config) {
+        EGLint configId = 0;
+        EGLint visualId = 0;
+
+        eglGetConfigAttrib(display, config,
+                           EGL_CONFIG_ID, &configId);
+
+        eglGetConfigAttrib(display, config,
+                           EGL_NATIVE_VISUAL_ID, &visualId);
+
+        qWarning("HWC EGL: config=%d native_visual=%d BGRA_preferred=%d",
+                 configId, visualId,
+                 qgetenv("QT_QPA_HWC_PREFER_BGRA") == "1");
+    }
+
+    return config;
 }
 
 QStringList QEglFSIntegration::themeNames() const
